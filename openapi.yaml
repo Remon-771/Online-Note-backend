@@ -1,0 +1,169 @@
+openapi: 3.0.3
+info:
+  title: Folio API
+  version: 1.2.0
+  description: Interest-group posts are private to members; Admin may read all groups.
+servers:
+  - url: /api/v1
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+security:
+  - bearer: []
+paths:
+  /auth/register:
+    post:
+      security: []
+      summary: Register (role forced to user)
+      responses:
+        '201': { description: Created }
+        '400': { description: Invalid interest membership }
+        '409': { description: Email already in use }
+  /auth/login:
+    post:
+      security: []
+      summary: Login
+      responses:
+        '200': { description: Access token }
+        '401': { description: Invalid credentials }
+  /me:
+    get:
+      summary: Read own profile
+      responses:
+        '200': { description: Profile }
+    patch:
+      summary: Update name and group memberships
+      responses:
+        '200': { description: Updated profile }
+        '400': { description: Interest must exist in the catalog }
+  /interests:
+    get:
+      summary: Paginated group catalog
+      responses:
+        '200': { description: Interest groups }
+  /users/by-interests:
+    get:
+      summary: Paginated users grouped by interest (single aggregate)
+      responses:
+        '200': { description: Popularity-sorted interest groups }
+  /admin/interests:
+    post:
+      summary: Admin creates an interest group
+      responses:
+        '201': { description: Group created }
+        '403': { description: Admin role required }
+        '409': { description: Group already exists }
+  /interests/{interest}/posts:
+    get:
+      summary: Read a group feed (members only; Admin bypass)
+      parameters:
+        - in: path
+          name: interest
+          required: true
+          schema: { type: string, maxLength: 30 }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200': { description: Paginated group posts }
+        '401': { description: Authentication required }
+        '403': { description: Join this group to read posts }
+  /posts/feed:
+    get:
+      summary: Paginated posts from the authenticated user's joined groups
+      description: Memberships are loaded from the database user; clients cannot provide or widen group filters. Admin sees only their own joined groups in this personalized feed.
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200': { description: Paginated member feed with author names }
+        '401': { description: Authentication required }
+  /posts:
+    post:
+      summary: Create a post in one joined group
+      responses:
+        '201': { description: Post created }
+        '403': { description: Author must be a group member }
+  /posts/{id}:
+    delete:
+      summary: Delete own post (Admin may delete any)
+      responses:
+        '204': { description: Deleted }
+  /users/{id}/posts:
+    get:
+      summary: Paginated posts by user, filtered to viewer memberships with one $lookup aggregation
+      responses:
+        '200': { description: Authorized posts and total }
+        '401': { description: Authentication required }
+  /admin/users:
+    get:
+      summary: Paginated users
+      responses:
+        '200': { description: Users }
+    post:
+      summary: Create user
+      responses:
+        '201': { description: Created }
+  /admin/users/{id}:
+    get:
+      summary: Read user
+      responses:
+        '200': { description: User }
+    patch:
+      summary: Update user and memberships
+      responses:
+        '200': { description: Updated }
+    delete:
+      summary: Delete user and cascade
+      responses:
+        '204': { description: Deleted }
+  /admin/notes:
+    get:
+      summary: Paginated read-only notes, optional ownerId filter
+      responses:
+        '200': { description: Notes }
+  /notes:
+    get:
+      summary: Paginated own notes
+      responses:
+        '200': { description: Notes }
+    post:
+      summary: Create own note
+      responses:
+        '201': { description: Created }
+  /notes/{id}:
+    get:
+      summary: Read own note
+      responses:
+        '200': { description: Note }
+    patch:
+      summary: Update own note
+      responses:
+        '200': { description: Updated }
+    delete:
+      summary: Delete own note
+      responses:
+        '204': { description: Deleted }
+  /health/live:
+    get:
+      security: []
+      summary: Liveness probe
+      responses:
+        '200': { description: Alive }
+  /health/ready:
+    get:
+      security: []
+      summary: Database readiness probe
+      responses:
+        '200': { description: Ready }
+        '503': { description: Database unavailable }
